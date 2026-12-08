@@ -51,35 +51,87 @@ Probar: `bash tests/smoke.sh`
 
 Estados de tarea: `pendiente`, `en_progreso`, `hecha`.
 
-## Ejemplos con curl
+## Ejemplos con curl y respuesta esperada
+
+Los valores (ids, tokens, fechas) son de ejemplo. Los tokens reales son más largos.
+
+### Registro (HTTP 201)
 
 ```bash
-# Registro
 curl -X POST localhost:8000/auth/register -H 'Content-Type: application/json' \
   -d '{"name":"Ana","email":"ana@example.com","password":"clave12345"}'
-
-# Crear tarea (reemplazá TOKEN por access_token)
-curl -X POST localhost:8000/tasks -H "Authorization: Bearer TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"title":"Preparar presupuesto","due_date":"2026-12-31"}'
-
-# Listar pendientes
-curl "localhost:8000/tasks?status=pendiente" -H "Authorization: Bearer TOKEN"
-
-# Renovar sesión
-curl -X POST localhost:8000/auth/refresh -H 'Content-Type: application/json' \
-  -d '{"refresh_token":"REFRESH"}'
 ```
-
-### Respuesta esperada (ejemplo: registro, HTTP 201)
-
-Los valores son de ejemplo. Login y refresh devuelven el mismo formato de tokens.
 
 ```json
 {
   "user": { "id": 1, "name": "Ana", "email": "ana@example.com" },
   "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEs...",
   "refresh_token": "9f2c1b7a4e0d...64 caracteres hexadecimales",
+  "token_type": "Bearer",
+  "expires_in": 900
+}
+```
+
+### Crear tarea (HTTP 201)
+
+Reemplazá TOKEN por el `access_token`.
+
+```bash
+curl -X POST localhost:8000/tasks -H "Authorization: Bearer TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Preparar presupuesto","due_date":"2026-12-31"}'
+```
+
+```json
+{
+  "data": {
+    "id": 1,
+    "user_id": 1,
+    "title": "Preparar presupuesto",
+    "description": null,
+    "status": "pendiente",
+    "due_date": "2026-12-31",
+    "created_at": "2026-12-08 10:20:00",
+    "updated_at": "2026-12-08 10:20:00"
+  }
+}
+```
+
+### Listar pendientes (HTTP 200)
+
+```bash
+curl "localhost:8000/tasks?status=pendiente" -H "Authorization: Bearer TOKEN"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "user_id": 1,
+      "title": "Preparar presupuesto",
+      "description": null,
+      "status": "pendiente",
+      "due_date": "2026-12-31",
+      "created_at": "2026-12-08 10:20:00",
+      "updated_at": "2026-12-08 10:20:00"
+    }
+  ],
+  "meta": { "page": 1, "per_page": 20, "total": 1, "pages": 1 }
+}
+```
+
+### Renovar sesión (HTTP 200)
+
+```bash
+curl -X POST localhost:8000/auth/refresh -H 'Content-Type: application/json' \
+  -d '{"refresh_token":"REFRESH"}'
+```
+
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIs...",
+  "refresh_token": "b41d8e03c7a9...nuevo, el anterior queda revocado",
   "token_type": "Bearer",
   "expires_in": 900
 }
