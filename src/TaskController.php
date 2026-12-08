@@ -12,17 +12,17 @@ final class TaskController
         $page = max(1, (int) ($req->query['page'] ?? 1));
         $perPage = min(100, max(1, (int) ($req->query['per_page'] ?? 20)));
 
-        $where = ['user_id = ?'];
+        $where = ['t_user_id = ?'];
         $args = [$uid];
         if (isset($req->query['status'])) {
             if (!in_array($req->query['status'], self::STATUSES, true)) {
                 throw new HttpException(422, 'status inválido.', ['allowed' => self::STATUSES]);
             }
-            $where[] = 'status = ?';
+            $where[] = 't_status = ?';
             $args[] = $req->query['status'];
         }
         if (!empty($req->query['q'])) {
-            $where[] = '(title LIKE ? OR description LIKE ?)';
+            $where[] = '(t_title LIKE ? OR t_description LIKE ?)';
             $like = '%' . addcslashes((string) $req->query['q'], '%_\\') . '%';
             array_push($args, $like, $like);
         }
@@ -35,7 +35,7 @@ final class TaskController
 
         // LIMIT/OFFSET son enteros ya saneados arriba.
         $offset = ($page - 1) * $perPage;
-        $stmt = $pdo->prepare("SELECT * FROM tasks WHERE $cond ORDER BY id DESC LIMIT $perPage OFFSET $offset");
+        $stmt = $pdo->prepare("SELECT t_id AS id, t_user_id AS user_id, t_title AS title, t_description AS description, t_status AS status, t_due_date AS due_date, t_created_at AS created_at, t_updated_at AS updated_at FROM tasks WHERE $cond ORDER BY t_id DESC LIMIT $perPage OFFSET $offset");
         $stmt->execute($args);
 
         Response::json([
@@ -61,7 +61,7 @@ final class TaskController
         $d = $this->validate($req->json(), true);
         $pdo = Database::pdo();
         $pdo->prepare(
-            'INSERT INTO tasks (user_id, title, description, status, due_date) VALUES (?, ?, ?, ?, ?)'
+            'INSERT INTO tasks (t_user_id, t_title, t_description, t_status, t_due_date) VALUES (?, ?, ?, ?, ?)'
         )->execute([$uid, $d['title'], $d['description'] ?? null, $d['status'] ?? 'pendiente', $d['due_date'] ?? null]);
 
         Response::json(['data' => $this->find((int) $pdo->lastInsertId(), $uid)], 201);
@@ -78,13 +78,13 @@ final class TaskController
         }
         $sets = [];
         $args = [];
-        foreach ($d as $col => $val) { // $col viene de una lista blanca en validate()
-            $sets[] = "$col = ?";
+        foreach ($d as $col => $val) { // $col viene de una lista blanca en validate(); la columna real lleva prefijo t_
+            $sets[] = "t_$col = ?";
             $args[] = $val;
         }
         $args[] = $id;
         $args[] = $uid;
-        Database::pdo()->prepare('UPDATE tasks SET ' . implode(', ', $sets) . ' WHERE id = ? AND user_id = ?')
+        Database::pdo()->prepare('UPDATE tasks SET ' . implode(', ', $sets) . ' WHERE t_id = ? AND t_user_id = ?')
             ->execute($args);
 
         Response::json(['data' => $this->find($id, $uid)]);
@@ -95,13 +95,13 @@ final class TaskController
         $uid = Auth::requireUser($req);
         $id = (int) $p['id'];
         $this->find($id, $uid);
-        Database::pdo()->prepare('DELETE FROM tasks WHERE id = ? AND user_id = ?')->execute([$id, $uid]);
+        Database::pdo()->prepare('DELETE FROM tasks WHERE t_id = ? AND t_user_id = ?')->execute([$id, $uid]);
         Response::json(null, 204);
     }
 
     private function find(int $id, int $uid): array
     {
-        $stmt = Database::pdo()->prepare('SELECT * FROM tasks WHERE id = ? AND user_id = ?');
+        $stmt = Database::pdo()->prepare('SELECT t_id AS id, t_user_id AS user_id, t_title AS title, t_description AS description, t_status AS status, t_due_date AS due_date, t_created_at AS created_at, t_updated_at AS updated_at FROM tasks WHERE t_id = ? AND t_user_id = ?');
         $stmt->execute([$id, $uid]);
         $row = $stmt->fetch();
         if (!$row) {
