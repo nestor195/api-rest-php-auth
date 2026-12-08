@@ -73,6 +73,10 @@ curl -X POST localhost:8000/auth/refresh -H 'Content-Type: application/json' \
 
 Errores: `{"error": "mensaje", "details": {"campo": "detalle"}}` con 400, 401, 404, 405, 409, 422, 429 o 500.
 
+## Convención de base de datos
+
+Cada columna lleva el prefijo de su tabla: `users` (`u_id`, `u_name`, `u_email`...), `refresh_tokens` (`rt_id`, `rt_user_id`, `rt_token_hash`, `rt_expires_at`...), `login_attempts` (`la_*`) y `tasks` (`t_id`, `t_user_id`, `t_title`...). Las respuestas JSON de la API siguen usando nombres simples (`id`, `name`, `title`), la traducción se hace con alias en las consultas SQL.
+
 ## Estructura
 
 ```
