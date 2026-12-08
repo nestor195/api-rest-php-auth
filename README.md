@@ -51,27 +51,138 @@ Probar: `bash tests/smoke.sh`
 
 Estados de tarea: `pendiente`, `en_progreso`, `hecha`.
 
-## Ejemplos con curl
+## Ejemplos con curl y respuestas esperadas
+
+Los valores (ids, tokens, fechas) son de ejemplo. Los tokens reales son más largos.
+
+### Registro: `POST /auth/register` (201)
 
 ```bash
-# Registro
 curl -X POST localhost:8000/auth/register -H 'Content-Type: application/json' \
   -d '{"name":"Ana","email":"ana@example.com","password":"clave12345"}'
+```
 
-# Crear tarea (reemplazá TOKEN por access_token)
-curl -X POST localhost:8000/tasks -H "Authorization: Bearer TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"title":"Preparar presupuesto","due_date":"2026-12-31"}'
+```json
+{
+  "user": { "id": 1, "name": "Ana", "email": "ana@example.com" },
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEs...",
+  "refresh_token": "9f2c1b7a4e0d...64 caracteres hexadecimales",
+  "token_type": "Bearer",
+  "expires_in": 900
+}
+```
 
-# Listar pendientes
-curl "localhost:8000/tasks?status=pendiente" -H "Authorization: Bearer TOKEN"
+### Login: `POST /auth/login` (200)
 
-# Renovar sesión
+```bash
+curl -X POST localhost:8000/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"ana@example.com","password":"clave12345"}'
+```
+
+Devuelve el mismo formato que el registro (`user`, `access_token`, `refresh_token`, `token_type`, `expires_in`).
+
+### Renovar sesión: `POST /auth/refresh` (200)
+
+```bash
 curl -X POST localhost:8000/auth/refresh -H 'Content-Type: application/json' \
   -d '{"refresh_token":"REFRESH"}'
 ```
 
-Errores: `{"error": "mensaje", "details": {"campo": "detalle"}}` con 400, 401, 404, 405, 409, 422, 429 o 500.
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIs...",
+  "refresh_token": "b41d8e03c7a9...nuevo, el anterior queda revocado",
+  "token_type": "Bearer",
+  "expires_in": 900
+}
+```
+
+### Cerrar sesión: `POST /auth/logout` (204, sin cuerpo)
+
+```bash
+curl -X POST localhost:8000/auth/logout -H 'Content-Type: application/json' \
+  -d '{"refresh_token":"REFRESH"}'
+```
+
+### Usuario actual: `GET /auth/me` (200)
+
+```bash
+curl localhost:8000/auth/me -H "Authorization: Bearer TOKEN"
+```
+
+```json
+{
+  "user": { "id": 1, "name": "Ana", "email": "ana@example.com", "created_at": "2026-12-08 10:15:00" }
+}
+```
+
+### Crear tarea: `POST /tasks` (201)
+
+```bash
+curl -X POST localhost:8000/tasks -H "Authorization: Bearer TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Preparar presupuesto","due_date":"2026-12-31"}'
+```
+
+```json
+{
+  "data": {
+    "id": 1,
+    "user_id": 1,
+    "title": "Preparar presupuesto",
+    "description": null,
+    "status": "pendiente",
+    "due_date": "2026-12-31",
+    "created_at": "2026-12-08 10:20:00",
+    "updated_at": "2026-12-08 10:20:00"
+  }
+}
+```
+
+### Listar tareas: `GET /tasks` (200)
+
+```bash
+curl "localhost:8000/tasks?status=pendiente&page=1&per_page=20" -H "Authorization: Bearer TOKEN"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "user_id": 1,
+      "title": "Preparar presupuesto",
+      "description": null,
+      "status": "pendiente",
+      "due_date": "2026-12-31",
+      "created_at": "2026-12-08 10:20:00",
+      "updated_at": "2026-12-08 10:20:00"
+    }
+  ],
+  "meta": { "page": 1, "per_page": 20, "total": 1, "pages": 1 }
+}
+```
+
+### Detalle, actualizar y borrar
+
+- `GET /tasks/1` (200): `{ "data": { ...la tarea... } }`
+- `PATCH /tasks/1` (200) con `{"status":"hecha"}`: devuelve la tarea actualizada, igual que arriba pero con `"status": "hecha"`.
+- `DELETE /tasks/1` (204): sin cuerpo.
+
+## Errores
+
+Todos tienen la forma `{"error": "mensaje"}`, y los de validación suman `details` con el detalle por campo.
+
+| Código | Cuándo | Ejemplo de respuesta |
+|---|---|---|
+| 400 | Cuerpo que no es un JSON válido | `{"error":"El cuerpo debe ser un JSON válido (objeto)."}` |
+| 401 | Sin token, token inválido o vencido, login incorrecto, refresh inválido | `{"error":"Token inválido o vencido."}` |
+| 404 | Ruta o tarea inexistente (o de otro usuario) | `{"error":"Tarea no encontrada."}` |
+| 405 | Método no permitido para esa ruta | `{"error":"Método no permitido."}` |
+| 409 | Email ya registrado | `{"error":"Ya existe un usuario con ese email."}` |
+| 422 | Datos inválidos | `{"error":"Datos inválidos.","details":{"title":"Obligatorio, hasta 200 caracteres."}}` |
+| 429 | Más de 5 intentos de login fallidos en 15 minutos | `{"error":"Demasiados intentos. Probá de nuevo en unos minutos."}` |
+| 500 | Error interno | `{"error":"Error interno del servidor."}` |
 
 ## Convención de base de datos
 
