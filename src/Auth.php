@@ -27,7 +27,7 @@ final class Auth
         $refresh = bin2hex(random_bytes(32));
         $ttl = (int) Config::get('REFRESH_TTL', '604800');
         $stmt = Database::pdo()->prepare(
-            'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)'
+            'INSERT INTO refresh_tokens (rt_user_id, rt_token_hash, rt_expires_at) VALUES (?, ?, ?)'
         );
         $stmt->execute([$userId, hash('sha256', $refresh), date('Y-m-d H:i:s', $now + $ttl)]);
 
